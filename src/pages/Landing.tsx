@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Shield, Users, UserRound, ArrowRight, GraduationCap } from 'lucide-react';
+import { Shield, Users, ArrowRight, GraduationCap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import brasao from '@/assets/brasao-cmto.png';
 
@@ -13,8 +13,8 @@ export default function Landing() {
             title: 'Monitores / Admin',
             description: 'Acesso restrito ao corpo docente e administrativo para gestão escolar.',
             icon: Shield,
-            color: 'bg-olive',
-            hoverColor: 'hover:bg-olive-light'
+            color: 'bg-navy',
+            hoverColor: 'hover:bg-olive'
         },
         {
             id: 'ALUNO',
@@ -22,15 +22,15 @@ export default function Landing() {
             description: 'Acompanhamento do desempenho, frequência e comportamento do aluno.',
             icon: Users,
             color: 'bg-navy',
-            hoverColor: 'hover:bg-navy-light'
+            hoverColor: 'hover:bg-olive'
         },
         {
             id: 'PROFESSOR',
             title: 'Portal do Professor',
             description: 'Lançamento de ocorrências, acompanhamento de turmas e diário de classe.',
             icon: GraduationCap,
-            color: 'bg-gold',
-            hoverColor: 'hover:bg-gold-light'
+            color: 'bg-navy',
+            hoverColor: 'hover:bg-olive'
         }
     ];
 
@@ -43,64 +43,90 @@ export default function Landing() {
     };
 
     return (
-        <div className="min-h-screen bg-hero-gradient flex flex-col items-center justify-center p-4">
+        <div className="min-h-screen bg-hero-gradient flex flex-col items-center justify-center p-6 md:p-12 overflow-x-hidden">
+            {/* Header Section */}
             <motion.div
-                initial={{ opacity: 0, y: -20 }}
+                initial={{ opacity: 0, y: -30 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="text-center mb-12"
+                transition={{ duration: 0.6 }}
+                className="text-center mb-16 relative z-10"
             >
-                <img src={brasao} alt="Brasão CMTO" className="h-32 w-auto mx-auto mb-6 drop-shadow-2xl animate-float" />
-                <h1 className="text-4xl md:text-5xl font-serif font-bold text-gold mb-2 text-glow-gold">CMTO</h1>
-                <p className="text-secondary-foreground/80 text-lg max-w-2xl mx-auto">
-                    Colégio Militar do Tocantins
-                    <br />Sistema de Gestão Escolar Militar
+                <motion.img
+                    src={brasao}
+                    alt="Brasão CMTO"
+                    className="h-32 md:h-40 w-auto mx-auto mb-8 drop-shadow-[0_0_30px_rgba(212,175,55,0.4)]"
+                    animate={{ y: [0, -10, 0] }}
+                    transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+                />
+                <h1 className="text-5xl md:text-7xl font-serif font-black text-gold mb-3 tracking-tighter drop-shadow-sm">
+                    CMTO
+                </h1>
+                <div className="h-1 w-24 bg-gold mx-auto mb-6 rounded-full opacity-50" />
+                <p className="text-white/90 text-xl md:text-2xl font-medium max-w-2xl mx-auto leading-relaxed italic">
+                    Colégio Militar do Tocantins – Sistema de Gestão Escolar Militar
                 </p>
             </motion.div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto mt-10">
+            {/* Portals Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 w-full max-w-6xl mx-auto relative z-10">
                 {roles.map((role, index) => (
                     <motion.div
                         key={role.title}
-                        initial={{ opacity: 0, y: 20 }}
+                        initial={{ opacity: 0, y: 40 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: index * 0.1 }}
+                        transition={{ delay: index * 0.2, duration: 0.5 }}
+                        whileHover={{ y: -10 }}
                         onClick={() => handlePortalAccess(role.id)}
-                        className="card-military p-8 bg-card/95 backdrop-blur-md border-b-4 border-b-accent shadow-xl hover:shadow-2xl transition-all cursor-pointer group flex flex-col h-full"
+                        className="group relative flex flex-col h-full bg-white/95 backdrop-blur-sm rounded-2xl shadow-2xl border-b-8 border-accent overflow-hidden cursor-pointer"
                     >
-                        <div className="flex-1">
-                            <div className="mb-6 flex justify-center">
-                                <div className="p-4 rounded-2xl bg-navy/5 text-navy group-hover:bg-accent group-hover:text-white transition-all transform group-hover:rotate-6">
-                                    <role.icon size={40} />
-                                </div>
+                        <div className="p-8 flex-1 flex flex-col items-center text-center">
+                            <div className="mb-6 p-5 rounded-3xl bg-navy/5 text-navy group-hover:bg-navy group-hover:text-white transition-all duration-300 transform group-hover:rotate-6 shadow-sm">
+                                <role.icon size={44} />
                             </div>
 
-                            <h3 className="text-xl font-serif font-bold text-navy mb-3 text-center">
+                            <h3 className="text-2xl font-serif font-bold text-navy mb-4">
                                 {role.title}
                             </h3>
-                            <p className="text-secondary-foreground/60 text-sm text-center mb-8 leading-relaxed">
+                            <p className="text-muted-foreground text-base leading-relaxed mb-6">
                                 {role.description}
                             </p>
                         </div>
 
-                        <Button
-                            className="w-full bg-navy group-hover:bg-accent text-white font-bold py-6 transition-colors"
-                            onClick={(e) => { e.stopPropagation(); handlePortalAccess(role.id); }}
-                        >
-                            Acessar Portal
-                            <ArrowRight className="ml-2 group-hover:translate-x-1 transition-transform" />
-                        </Button>
+                        <div className="px-8 pb-8">
+                            <Button
+                                className="w-full bg-navy hover:bg-accent text-white font-bold py-7 rounded-xl transition-all shadow-lg group"
+                                onClick={(e) => { e.stopPropagation(); handlePortalAccess(role.id); }}
+                            >
+                                Acessar Portal
+                                <ArrowRight className="ml-2 group-hover:translate-x-1 transition-transform" />
+                            </Button>
+                        </div>
+
+                        {/* Interactive glow effect on hover */}
+                        <div className="absolute inset-0 border-2 border-transparent group-hover:border-accent/10 rounded-2xl pointer-events-none transition-colors" />
                     </motion.div>
                 ))}
             </div>
 
-            <motion.p
+            {/* Footer */}
+            <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ delay: 1 }}
-                className="mt-12 text-sm text-secondary-foreground/60"
+                transition={{ delay: 1.2 }}
+                className="mt-20 text-center relative z-10"
             >
-                © 2026 CMTO | by Cândigo, Magalhães & Araújo-Todos os direitos reservados
-            </motion.p>
+                <div className="inline-block px-10 py-4 bg-navy/20 backdrop-blur-md rounded-full border border-white/10 shadow-lg">
+                    <p className="text-sm text-white/60 font-medium">
+                        © 2026 CMTO | <span className="text-gold/80">Gestão de Excelência</span>
+                    </p>
+                </div>
+            </motion.div>
+
+            {/* Abstract Background Decoration */}
+            <div className="fixed inset-0 pointer-events-none overflow-hidden -z-0">
+                <div className="absolute -top-[10%] -left-[10%] w-[40%] h-[40%] bg-gold/10 blur-[120px] rounded-full" />
+                <div className="absolute -bottom-[10%] -right-[10%] w-[40%] h-[40%] bg-navy/20 blur-[120px] rounded-full" />
+            </div>
         </div>
     );
 }

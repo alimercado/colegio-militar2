@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Shield, Lock, User, Loader2, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,8 @@ export default function Login() {
     const [isLoading, setIsLoading] = useState(false);
     const { signIn } = useAuth();
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const role = searchParams.get('role');
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -21,12 +23,20 @@ export default function Login() {
         try {
             const { error } = await signIn(identifier, password);
             if (error) {
+                console.error("[Login] Erro de autenticação:", error);
                 toast.error('Erro ao entrar. Verifique suas credenciais.');
             } else {
+                console.log('[Login] Sucesso! Verificando permissões...');
                 toast.success('Login realizado com sucesso!');
-                navigate('/dashboard');
+
+                if (role === 'PROFESSOR') {
+                    navigate('/dashboard-professor');
+                } else {
+                    navigate('/dashboard');
+                }
             }
-        } catch {
+        } catch (err) {
+            console.error("[Login] Erro inesperado:", err);
             toast.error('Ocorreu um erro inesperado.');
         } finally {
             setIsLoading(false);
@@ -48,19 +58,19 @@ export default function Login() {
                         whileHover={{ rotate: 5 }}
                     />
                     <h1 className="text-3xl font-serif font-bold text-gold">Acesso Restrito</h1>
-                    <p className="text-secondary-foreground/60">Monitor, Admin e Professor</p>
+                    <p className="text-secondary-foreground/60">{role === 'PROFESSOR' ? 'Professor' : 'Admin / Monitor'}</p>
                 </div>
 
                 <div className="card-military p-8 bg-card/95 backdrop-blur-md border-t-0 border-b-4 border-b-olive shadow-2xl">
                     <form onSubmit={handleLogin} className="space-y-6">
                         <div className="space-y-2">
                             <label className="text-sm font-medium text-navy flex items-center gap-2">
-                                <User size={16} /> Usuário / Email
+                                <User size={16} /> {role === 'PROFESSOR' ? 'E-mail do Professor' : 'Usuário / Email'}
                             </label>
                             <Input
                                 id="input-login-identifier"
                                 type="text"
-                                placeholder="Seu usuário ou email"
+                                placeholder={role === 'PROFESSOR' ? 'seu.email@exemplo.com' : 'Seu usuário ou email'}
                                 value={identifier}
                                 onChange={(e) => setIdentifier(e.target.value)}
                                 required
@@ -106,6 +116,7 @@ export default function Login() {
                     >
                         <ArrowLeft className="mr-2" size={16} /> Voltar para o Início
                     </Button>
+
                 </div>
 
                 <p className="text-center mt-8 text-xs text-secondary-foreground/40 uppercase tracking-widest font-bold">

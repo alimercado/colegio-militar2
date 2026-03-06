@@ -140,36 +140,68 @@ serve(async (req: Request) => {
             // 3. Role
             const { error: roleError } = await supabaseAdmin
                 .from('user_roles')
-                .insert({ user_id: userId, role: 'professor', tenant_id });
-            if (roleError && !roleError.message?.includes('duplicate')) {
+                .upsert({ user_id: userId, role: 'professor', tenant_id }, { onConflict: 'user_id,role' });
+            if (roleError) {
                 throw new Error(`Erro ao atribuir role: ${roleError.message}`);
             }
 
-            // 4. Tabela professores
-            const { data: profData, error: profError } = await supabaseAdmin
+            // 4. Tabela professores - MODIFICADO: Verifica se já existe por email para vincular em vez de falhar
+            const { data: existingProf } = await supabaseAdmin
                 .from('professores')
-                .insert({ user_id: userId, nome: nome.trim(), email: cleanEmail, ativo: true, tenant_id })
-                .select('id')
-                .single();
-            if (profError) throw new Error(`Erro ao criar professor: ${profError.message}`);
+                .select('id, user_id')
+                .eq('email', cleanEmail)
+                .maybeSingle();
+
+            let profId;
+
+            if (existingProf) {
+                // Se já tem user_id vinculado, é um conflito real
+                if (existingProf.user_id && existingProf.user_id !== userId) {
+                    throw new Error(`Este e-mail já está vinculado a outro usuário.`);
+                }
+
+                // Vincula o registro existente ao novo Auth ID
+                const { error: updateError } = await supabaseAdmin
+                    .from('professores')
+                    .update({ user_id: userId, nome: nome.trim(), ativo: true, tenant_id })
+                    .eq('id', existingProf.id);
+
+                if (updateError) throw new Error(`Erro ao atualizar professor existente: ${updateError.message}`);
+                profId = existingProf.id;
+                console.log(`[create-professor] Registro existente vinculado: ${profId}`);
+            } else {
+                // Cria novo registro
+                const { data: newProf, error: insertError } = await supabaseAdmin
+                    .from('professores')
+                    .insert({ user_id: userId, nome: nome.trim(), email: cleanEmail, ativo: true, tenant_id })
+                    .select('id')
+                    .single();
+
+                if (insertError) throw new Error(`Erro ao criar professor: ${insertError.message}`);
+                profId = newProf.id;
+                console.log(`[create-professor] Novo professor criado: ${profId}`);
+            }
 
             // 5. Turmas
             const turmaArray: string[] = Array.isArray(turmas) ? turmas : [];
-            if (turmaArray.length > 0 && profData?.id) {
+            if (turmaArray.length > 0 && profId) {
+                // Remove vínculos antigos se houver (caso de re-vínculo)
+                await supabaseAdmin.from('professor_turmas').delete().eq('professor_id', profId);
+
                 const ptRows = turmaArray.map((turmaId: string) => ({
-                    professor_id: profData.id,
+                    professor_id: profId,
                     turma_id: turmaId,
                 }));
                 const { error: ptError } = await supabaseAdmin.from('professor_turmas').insert(ptRows);
                 if (ptError) throw new Error(`Erro ao vincular turmas: ${ptError.message}`);
             }
 
-            console.log(`[create-professor] Professor criado com sucesso. professor_id=${profData?.id}`);
+            console.log(`[create-professor] Operação concluída com sucesso. professor_id=${profId}`);
 
             return new Response(
                 JSON.stringify({
                     success: true,
-                    professor_id: profData?.id,
+                    professor_id: profId,
                     user_id: userId,
                     email: cleanEmail,
                 }),

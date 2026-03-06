@@ -72,10 +72,10 @@ interface Aluno {
 }
 
 const ANOTACAO_LABELS: Record<string, string> = {
-  leve: "Anotação Leve",
-  media: "Anotação Média",
-  grave: "Anotação Grave",
-  gravissima: "Anotação Gravíssima"
+  "Leve": "Leve (Acumulado)",
+  "Média": "Média (Acumulado)",
+  "Grave": "Grave (-0.50)",
+  "Gravíssima": "Gravíssima (-1.00)"
 };
 
 export default function AlunoDetalhe() {
@@ -148,7 +148,7 @@ export default function AlunoDetalhe() {
   };
 
   const fetchTiposAnotacao = async () => {
-    const { data } = await (supabase as any).from('tipos_anotacao').select('*').order('nome');
+    const { data } = await (supabase as any).from('tipos_anotacao').select('*').order('id');
     if (data) setTiposAnotacaoDb(data);
   };
 
@@ -241,10 +241,11 @@ export default function AlunoDetalhe() {
       const payload = {
         aluno_id: aluno.id,
         turma_id: aluno.turma_id,
+        tipo_id: anotacaoTipo, // Enviando o tipo_id do registro selecionado
         tipo: tipoNome,
         subtipo: tipoNome,
         categoria: "DISCIPLINAR",
-        peso: 1,
+        peso: selectedType?.peso_base || 0,
         status: "PENDENTE",
         criado_por: professorId || authUser.id,
         descricao: anotacaoDesc || ""
@@ -280,6 +281,7 @@ export default function AlunoDetalhe() {
       const payload = {
         aluno_id: aluno.id,
         turma_id: aluno.turma_id,
+        tipo_id: elogioTipo, // Enviando o tipo_id do registro selecionado
         descricao: elogioDesc || 'Elogio registrado',
         tipo: tipoNome,
         status: 'PENDENTE',
@@ -530,8 +532,10 @@ export default function AlunoDetalhe() {
                   <Select value={anotacaoTipo} onValueChange={setAnotacaoTipo}>
                     <SelectTrigger className="rounded-xl"><SelectValue placeholder="Tipo..." /></SelectTrigger>
                     <SelectContent>
-                      {tiposAnotacaoDb.filter(t => Number(t.peso_base) <= 0).map(t => (
-                        <SelectItem key={t.id} value={t.id}>{t.nome}</SelectItem>
+                      {tiposAnotacaoDb.filter(t => t.categoria === 'anotacao' || Number(t.peso_base) <= 0).map(t => (
+                        <SelectItem key={t.id} value={t.id}>
+                          {t.nome} {t.acumula ? '(Acumulado)' : `(${Number(t.peso_base).toFixed(2)})`}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>

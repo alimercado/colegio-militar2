@@ -38,65 +38,79 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const initializedRef = useRef(false);
 
   const checkRoles = async (userId: string) => {
+    console.log('[AuthContext] Verificando papéis para o usuário:', userId);
     try {
       // 1. Get roles
-      const { data: rolesData } = await supabase
+      const { data: rolesData, error: rolesError } = await supabase
         .from('user_roles')
         .select('role')
         .eq('user_id', userId);
 
+      if (rolesError) throw rolesError;
+
       let roles: string[] = [];
       if (rolesData) {
         roles = rolesData.map(r => r.role.toLowerCase());
+        console.log('[AuthContext] Papéis encontrados:', roles);
         setIsAdmin(roles.includes('admin'));
         setIsMonitor(roles.includes('monitor') || roles.includes('admin'));
         setIsProfessor(roles.includes('professor'));
       } else {
+        console.log('[AuthContext] Nenhum papel encontrado.');
         setIsAdmin(false);
         setIsMonitor(false);
         setIsProfessor(false);
       }
 
       // 2. Get profile for tenant_id
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('tenant_id')
-        .eq('id', userId)
-        .single();
+      try {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', userId)
+          .maybeSingle();
 
-      if (profile && (profile as any).tenant_id) {
-        setTenantId((profile as any).tenant_id);
-      } else {
+        if (profile && (profile as any).tenant_id) {
+          console.log('[AuthContext] Tenant ID:', (profile as any).tenant_id);
+          setTenantId((profile as any).tenant_id);
+        } else {
+          setTenantId(null);
+        }
+      } catch (err) {
+        console.warn('[AuthContext] Tenant column missing or error:', err);
         setTenantId(null);
       }
 
-      // 3. If professor: call RPC to link user_id, then fetch professorId
+      // 3. Se for professor: garante vínculo e pega professorId
       if (roles.includes('professor')) {
-        // Call RPC — links professores.user_id = auth.uid() where email matches and user_id IS NULL
-        // Safe to call on every login: no-op if already linked
+        console.log('[AuthContext] Usuário identificado como Professor. Verificando vínculo...');
         try {
-          await (supabase as any).rpc('vincular_professor_ao_login');
+          const { error: rpcError } = await (supabase as any).rpc('vincular_professor_ao_login');
+          if (rpcError) console.warn('[AuthContext] RPC vincular_professor_ao_login:', rpcError.message);
         } catch (rpcErr) {
-          console.warn('vincular_professor_ao_login RPC:', rpcErr);
+          console.warn('[AuthContext] Falha ao chamar RPC de vínculo:', rpcErr);
         }
 
-        // Fetch professor record (does NOT require tenant_id — user_id is enough)
-        const { data: professor } = await (supabase as any)
+        const { data: professor, error: profError } = await (supabase as any)
           .from('professores')
           .select('id')
           .eq('user_id', userId)
           .maybeSingle();
 
+        if (profError) console.error('[AuthContext] Erro ao buscar registro de professor:', profError);
+
         if (professor) {
+          console.log('[AuthContext] ID do Professor vinculado:', professor.id);
           setProfessorId(professor.id);
         } else {
+          console.warn('[AuthContext] Registro de professor não encontrado para este user_id.');
           setProfessorId(null);
         }
       } else {
         setProfessorId(null);
       }
     } catch (error) {
-      console.error('Error checking roles:', error);
+      console.error('[AuthContext] Erro crítico em checkRoles:', error);
       setIsAdmin(false);
       setIsMonitor(false);
       setIsProfessor(false);
@@ -183,25 +197,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = async (identifier: string, password: string) => {
     setLoading(true);
-    try {
-      // Se não houver @, tratamos como usuário interno e concatenamos o domínio
-      const email = identifier.includes('@') ? identifier : `${identifier.trim().toLowerCase()}@cmto.interno`;
+    console.log('[AuthContext] Tentativa de login:', identifier);
 
-      // Tentar login real no Supabase
+    try {
+      // 1. Limpar identificador
+      const cleanedIdentifier = identifier.trim().toLowerCase();
+      const email = cleanedIdentifier.includes('@')
+        ? cleanedIdentifier
+        : `${cleanedIdentifier}@cmto.interno`;
+
+      console.log("[AuthContext] Usando email para login:", email);
+
+      // 2. Autenticar no Supabase
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
 
       if (error) {
+        console.error('[AuthContext] Erro de autenticação Supabase:', error.message, error.status);
         setLoading(false);
         return { error };
+      }
+
+      if (data?.session) {
+        console.log('[AuthContext] Sessão criada com sucesso para:', data.user?.email);
+        setSession(data.session);
+        setUser(data.user);
+        // Carrega roles antes de prosseguir
+        await checkRoles(data.user.id);
+        console.log('[AuthContext] Login bem-sucedido:', data.user.email);
       }
 
       setLoading(false);
       return { error: null };
 
     } catch (err: any) {
+      console.error('[AuthContext] Erro fatal no login:', err);
       setLoading(false);
       return { error: err };
     }

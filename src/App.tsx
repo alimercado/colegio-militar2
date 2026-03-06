@@ -50,7 +50,18 @@ function App() {
 
               {/* Private Routes with Layout and Protection */}
               <Route element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['professor']}>
+                  <Layout>
+                    <Outlet />
+                  </Layout>
+                </ProtectedRoute>
+              }>
+                <Route path="/dashboard-professor" element={<PortalProfessor />} />
+              </Route>
+
+              {/* Rotas para Admin e Monitor */}
+              <Route element={
+                <ProtectedRoute allowedRoles={['admin', 'monitor']}>
                   <Layout>
                     <Outlet />
                   </Layout>
@@ -66,16 +77,14 @@ function App() {
                 <Route path="/manual" element={<Manual />} />
                 <Route path="/relatorios" element={<Relatorios />} />
                 <Route path="/settings" element={<Settings />} />
-                <Route path="/professor/anotacoes" element={<PortalProfessor />} />
 
-                {/* Admin Only */}
+                {/* Apenas Admin */}
                 <Route element={<ProtectedRoute requireAdmin><Outlet /></ProtectedRoute>}>
                   <Route path="/administracao" element={<Monitores />} />
                   <Route path="/seguranca" element={<SecurityAudit />} />
                   <Route path="/admin/professores" element={<GerenciarProfessores />} />
                   <Route path="/pendencias-disciplinares" element={<PendenciasDisciplinares />} />
                 </Route>
-
               </Route>
 
               <Route path="*" element={<NotFound />} />

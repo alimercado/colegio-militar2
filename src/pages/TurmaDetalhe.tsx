@@ -67,7 +67,7 @@ export default function TurmaDetalhe() {
         const { data, error } = await (supabase as any)
             .from("tipos_anotacao")
             .select("*")
-            .order("categoria", { ascending: true });
+            .order("id", { ascending: true }); // Ordenado por ID conforme solicitado
 
         if (!error && data) {
             setTiposAnotacaoDb(data);
@@ -120,11 +120,16 @@ export default function TurmaDetalhe() {
             // Custom date override (backdating)
             const dateToSave = anotacaoData ? new Date(anotacaoData).toISOString() : new Date().toISOString();
 
+            const selectedType = tiposAnotacaoDb.find(t => t.id === anotacaoTipo);
+            const tipoNome = selectedType?.nome || 'Anotação';
+
             for (const aluno of alunos) {
                 let deltaTotal = 0;
                 const payload: any = {
                     aluno_id: aluno.id,
                     tipo_id: anotacaoTipo,
+                    tipo: tipoNome,
+                    peso: selectedType?.peso_base || 0,
                     descricao: anotacaoDesc,
                     lancado_por: user?.id,
                     ano_letivo: anoLetivo,
@@ -268,10 +273,15 @@ export default function TurmaDetalhe() {
             // Custom date override
             const dateToSave = elogioData ? new Date(elogioData).toISOString() : new Date().toISOString();
 
+            const selectedType = tiposAnotacaoDb.find(t => t.id === elogioTipo);
+            const tipoNome = selectedType?.nome || 'Elogio';
+
             for (const aluno of alunos) {
                 const payload: any = {
                     aluno_id: aluno.id,
                     tipo_id: elogioTipo,
+                    tipo: tipoNome,
+                    peso: selectedType?.peso_base || 0,
                     descricao: elogioDesc || 'Elogio coletivo para a turma',
                     lancado_por: user?.id,
                     ano_letivo: anoLetivo,
@@ -497,9 +507,9 @@ export default function TurmaDetalhe() {
                                 <Select value={anotacaoTipo} onValueChange={setAnotacaoTipo}>
                                     <SelectTrigger className="h-9 w-1/2"><SelectValue placeholder="Tipo da anotação" /></SelectTrigger>
                                     <SelectContent>
-                                        {tiposAnotacaoDb.map((tipo) => (
+                                        {tiposAnotacaoDb.filter(t => t.categoria === 'anotacao' || Number(t.peso_base) <= 0).map((tipo) => (
                                             <SelectItem key={tipo.id} value={tipo.id}>
-                                                {tipo.categoria} - {tipo.nome}
+                                                {tipo.nome} {tipo.acumula ? '(Acumulado)' : `(${Number(tipo.peso_base).toFixed(2)})`}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
@@ -523,9 +533,9 @@ export default function TurmaDetalhe() {
                                 <Select value={elogioTipo} onValueChange={setElogioTipo}>
                                     <SelectTrigger className="h-9 w-1/2"><SelectValue placeholder="Tipo do elogio" /></SelectTrigger>
                                     <SelectContent>
-                                        {tiposAnotacaoDb.map((tipo) => (
+                                        {tiposAnotacaoDb.filter(t => t.categoria === 'elogio' || Number(t.peso_base) > 0).map((tipo) => (
                                             <SelectItem key={tipo.id} value={tipo.id}>
-                                                {tipo.categoria} - {tipo.nome}
+                                                {tipo.nome}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
